@@ -1,0 +1,433 @@
+/* ===== karaoke page =====
+ * The player keeps the Skyshore player's layout and switches on its own width:
+ *   600px and up  -> 168px cover beside the controls
+ *   441 - 599px   -> compact: 48px cover beside the title, controls full width
+ *   440px and down -> stacked: full-width cover on top
+ * Colors and type come from the site (css/style.css).
+ */
+
+.karaoke {
+  max-width: 960px;
+  margin: 0 auto;
+  padding-block: clamp(40px, 8vw, 96px) clamp(64px, 10vw, 120px);
+}
+.karaoke-back {
+  display: inline-block;
+  margin-bottom: 40px;
+  text-decoration: none;
+}
+.karaoke-back:hover {
+  color: var(--paper);
+}
+.karaoke-head {
+  margin-bottom: clamp(32px, 5vw, 56px);
+}
+.karaoke-head h1 {
+  margin: 10px 0 14px;
+  font-size: clamp(36px, 6vw, 72px);
+  font-weight: 300;
+  line-height: 1;
+}
+.karaoke-head p {
+  margin: 0;
+  max-width: 52ch;
+  color: var(--dim);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* ---------- player ---------- */
+.sk-player {
+  --sk-text: var(--paper);
+  --sk-dim: var(--dim);
+  --sk-faint: #4a4843;
+  --sk-track: var(--line);
+  --sk-buffer: #3a3934;
+  --sk-row: rgba(232, 229, 222, 0.05);
+  --sk-accent: var(--paper);
+
+  container-type: inline-size;
+  width: 100%;
+  color: var(--sk-text);
+  font-family: var(--body);
+}
+.sk-player *,
+.sk-player *::before,
+.sk-player *::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.sk-now {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: start;
+}
+.sk-cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: var(--ink-2) center / cover no-repeat;
+  filter: grayscale(1) contrast(1.05);
+  transition: filter 0.7s ease;
+}
+.sk-player.is-playing .sk-cover {
+  filter: grayscale(0) contrast(1);
+}
+.sk-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+}
+.sk-info {
+  min-width: 0;
+}
+.sk-title {
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-artist {
+  margin-top: 4px;
+  color: var(--sk-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- progress ---------- */
+.sk-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 26px;
+  color: var(--sk-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.sk-bar {
+  position: relative;
+  height: 6px;
+  margin-top: 6px;
+  cursor: pointer;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+}
+.sk-bar::before {
+  content: '';
+  position: absolute;
+  inset: -10px 0;
+}
+.sk-bar-track {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: var(--sk-track);
+  overflow: hidden;
+}
+.sk-bar-buffer,
+.sk-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+}
+.sk-bar-buffer {
+  background: var(--sk-buffer);
+}
+.sk-bar-fill {
+  background: var(--sk-accent);
+}
+.sk-bar:focus-visible {
+  outline: 1px solid var(--paper);
+  outline-offset: 6px;
+}
+
+/* ---------- controls ---------- */
+.sk-controls {
+  display: flex;
+  align-items: center;
+  margin-top: 18px;
+  height: 40px;
+}
+.sk-spacer {
+  flex: 1;
+}
+.sk-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--sk-text);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 40px;
+  padding: 0;
+  transition: opacity 0.2s, transform 0.1s;
+}
+.sk-btn:hover {
+  opacity: 0.7;
+}
+.sk-btn:active {
+  transform: scale(0.92);
+}
+.sk-btn:disabled {
+  color: var(--sk-faint);
+  cursor: default;
+}
+.sk-btn:disabled:hover {
+  opacity: 1;
+}
+.sk-btn:focus-visible,
+.sk-vox:focus-visible {
+  outline: 1px solid var(--paper);
+  outline-offset: 2px;
+}
+.sk-btn svg {
+  fill: currentColor;
+  display: block;
+}
+.sk-prev svg,
+.sk-next svg {
+  width: 16px;
+  height: 11px;
+}
+.sk-play {
+  width: 46px;
+  margin-left: 12px;
+}
+.sk-play svg {
+  width: 17px;
+  height: 21px;
+}
+.sk-next {
+  margin-left: 8px;
+}
+.sk-shuffle svg,
+.sk-mute svg,
+.sk-toggle-list svg {
+  width: 17px;
+  height: 17px;
+}
+.sk-shuffle,
+.sk-vol-wrap,
+.sk-toggle-list {
+  margin-left: 10px;
+}
+.sk-shuffle {
+  color: var(--sk-faint);
+}
+.sk-shuffle.is-on {
+  color: var(--sk-text);
+}
+
+/* vocals switch */
+.sk-vox {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 9px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+.sk-vox:hover {
+  border-color: var(--dim);
+}
+.sk-vox svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+.sk-vox-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.sk-vox-track {
+  position: relative;
+  width: 28px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--rec);
+  transition: background 0.2s;
+}
+.sk-vox-knob {
+  position: absolute;
+  top: 2px;
+  left: 16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: left 0.2s ease;
+}
+.vocals-off .sk-vox {
+  color: var(--dim);
+}
+.vocals-off .sk-vox-track {
+  background: var(--line);
+}
+.vocals-off .sk-vox-knob {
+  left: 2px;
+  background: var(--dim);
+}
+
+/* volume pop-up (pointer devices only) */
+.sk-vol-wrap {
+  position: relative;
+  display: flex;
+}
+.sk-vol-pop {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 10px;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  display: none;
+}
+.sk-vol-pop input {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 6px;
+  height: 90px;
+  accent-color: var(--paper);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .sk-vol-wrap:hover .sk-vol-pop,
+  .sk-vol-wrap:focus-within .sk-vol-pop {
+    display: block;
+  }
+}
+
+/* ---------- playlist ---------- */
+.sk-list {
+  list-style: none;
+  padding: 0;
+  margin-top: clamp(28px, 4vw, 40px);
+  border-top: 1px solid var(--line);
+}
+.sk-list[hidden] {
+  display: none;
+}
+.sk-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.sk-row:hover,
+.sk-row:focus-visible,
+.sk-row.is-active {
+  background: var(--sk-row);
+  outline: none;
+}
+.sk-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.sk-row.is-active .sk-num {
+  color: var(--rec);
+}
+.sk-row-title {
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-row-artist {
+  margin-top: 2px;
+  color: var(--sk-dim);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sk-row-dur {
+  color: var(--sk-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- compact: 441 - 599px ---------- */
+@container (max-width: 599px) {
+  .sk-now {
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .sk-main {
+    display: contents;
+  }
+  .sk-info {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .sk-times,
+  .sk-bar,
+  .sk-controls {
+    grid-column: 1 / -1;
+  }
+  .sk-times {
+    margin-top: 18px;
+  }
+  .sk-controls {
+    margin-top: 22px;
+  }
+}
+
+/* ---------- stacked: 440px and down ---------- */
+@container (max-width: 440px) {
+  .sk-now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sk-main {
+    display: flex;
+    padding-top: 16px;
+  }
+  .sk-info {
+    grid-column: auto;
+    grid-row: auto;
+    align-self: stretch;
+  }
+  .sk-times {
+    margin-top: 14px;
+  }
+  .sk-controls {
+    margin-top: 18px;
+  }
+  /* phones: no volume pop-up (the phone's buttons do that) */
+  .sk-vol-wrap {
+    display: none;
+  }
+  .sk-vox-label {
+    display: none;
+  }
+}
