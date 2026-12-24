@@ -1,10 +1,10 @@
 /*
  * Karaoke player, built on the Skyshore player.
  *
- * Each track has a backing file (drums + instruments) and a vocal file of the same length.
- * The backing track leads; the vocal track follows it and is pulled back into step if it
- * ever drifts. Vocals are switched with the "vocals" toggle. While vocals are off the vocal
- * file isn't played, so it isn't downloaded either.
+ * Each track has two mixes of the same length: the band alone ("src") and the band with
+ * vocals ("vocals"). The "vocals" switch swaps between them at the same spot in the song.
+ * Only one file ever plays, so there is nothing to keep in sync (iPhone can't reliably
+ * play two files in step).
  *
  * Usage (see karaoke.html):
  *   <div class="sk-player" data-karaoke-player>
@@ -28,8 +28,6 @@
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1A7 7 0 0 0 19 11h-2z"/></svg>',
     list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h2v2H3zm4 0h14v2H7zM3 11h2v2H3zm4 0h14v2H7zM3 17h2v2H3zm4 0h14v2H7z"/></svg>',
   };
-
-  const DRIFT = 0.06; // seconds the vocal may wander before it is pulled back
 
   const fmt = (s) => {
     if (!isFinite(s) || s < 0) return '0:00';
@@ -99,11 +97,9 @@
     </div>`;
 
     const $ = (s) => root.querySelector(s);
-    const backing = new Audio();
-    const vocal = new Audio();
-    backing.preload = 'metadata';
-    vocal.preload = 'none';
-    [backing, vocal].forEach((a) => a.setAttribute('playsinline', ''));
+    const audio = new Audio();
+    audio.preload = 'metadata';
+    audio.setAttribute('playsinline', '');
 
     const el = {
       cover: $('.sk-cover'), title: $('.sk-title'), artist: $('.sk-artist'),
@@ -120,12 +116,6 @@
     let vocalsOn = true;
     let wantPlay = false;
 
-    // Volume and the vocals switch use the audio elements directly. (Routing them through
-    // Web Audio goes silent in some browsers, e.g. when the page is opened as a local file.)
-    const setVocalAudible = (on) => {
-      vocal.muted = !on;
-    };
-
     // Durations for the playlist, from file headers only.
     tracks.forEach((t, i) => {
       const probe = new Audio();
@@ -141,46 +131,18 @@
       probe.src = t.src;
     });
 
-    // ----- keep the vocal in step with the backing track -----
-    function syncVocal(force) {
-      if (!vocalsOn || !vocal.src) return;
-      const d = vocal.currentTime - backing.currentTime;
-      if (force || Math.abs(d) > DRIFT) {
-        try {
-          vocal.currentTime = backing.currentTime;
-        } catch (e) {}
-      }
-    }
-    // iPhone only lets an audio element start from a tap, so every tap that
-    // starts playback starts the vocal right there too (go = true).
-    let vocalStartedAt = 0;
-    function startVocal(go) {
-      if (!vocalsOn) return;
-      if (!vocal.src || vocal.dataset.track !== String(index)) {
-        vocal.preload = 'auto';
-        vocal.src = tracks[index].vocals;
-        vocal.dataset.track = String(index);
-      }
-      syncVocal(true);
-      if (go === true || !backing.paused) {
-        vocalStartedAt = Date.now();
-        vocal.play().catch(() => {});
-      }
-    }
-    function stopVocal() {
-      vocal.pause();
-    }
+    const srcFor = (t) => (vocalsOn ? t.vocals : t.src);
 
     function updateProgress() {
-      const d = backing.duration;
-      const pct = d ? (backing.currentTime / d) * 100 : 0;
+      const d = audio.duration;
+      const pct = d ? (audio.currentTime / d) * 100 : 0;
       el.fill.style.width = pct + '%';
-      el.cur.textContent = fmt(backing.currentTime);
+      el.cur.textContent = fmt(audio.currentTime);
       el.bar.setAttribute('aria-valuenow', Math.round(pct));
-      if (d && backing.buffered.length) {
-        el.buffer.style.width = (backing.buffered.end(backing.buffered.length - 1) / d) * 100 + '%';
+      if (d && audio.buffered.length) {
+        el.buffer.style.width = (audio.buffered.end(audio.buffered.length - 1) / d) * 100 + '%';
       }
-      el.prev.disabled = index === 0 && backing.currentTime < 3 && !shuffle;
+      el.prev.disabled = index === 0 && audio.currentTime < 3 && !shuffle;
     }
 
     function setPlayingUI(on) {
@@ -203,12 +165,11 @@
 
     function play() {
       wantPlay = true;
-      backing.play().catch(() => setPlayingUI(false));
-      startVocal(true);
+      audio.play().catch(() => setPlayingUI(false));
     }
     function pause() {
       wantPlay = false;
-      backing.pause();
+      audio.pause();
     }
 
     function load(i, autoplay) {
@@ -221,11 +182,7 @@
       el.rows.forEach((r, k) => r.classList.toggle('is-active', k === index));
       el.dur.textContent = '0:00';
       el.buffer.style.width = '0';
-      stopVocal();
-      vocal.removeAttribute('src');
-      delete vocal.dataset.track;
-      vocal.load();
-      backing.src = t.src;
+      audio.src = srcFor(t);
       updateProgress();
       setMediaSession();
       if (autoplay) play();
@@ -239,35 +196,46 @@
       return n;
     }
 
-    const toggle = () => (backing.paused ? play() : pause());
+    const toggle = () => (audio.paused ? play() : pause());
 
     function seekTo(t) {
-      if (!backing.duration) return;
-      backing.currentTime = Math.min(Math.max(0, t), backing.duration);
-      syncVocal(true);
+      if (!audio.duration) return;
+      audio.currentTime = Math.min(Math.max(0, t), audio.duration);
       updateProgress();
     }
     function seekFromEvent(e) {
       const r = el.bar.getBoundingClientRect();
       const x = Math.min(Math.max(0, e.clientX - r.left), r.width);
-      seekTo((x / r.width) * (backing.duration || 0));
+      seekTo((x / r.width) * (audio.duration || 0));
     }
 
     // ----- controls -----
     el.play.addEventListener('click', toggle);
     el.prev.addEventListener('click', () => {
-      if (backing.currentTime > 3) return seekTo(0);
-      load(index - 1, !backing.paused);
+      if (audio.currentTime > 3) return seekTo(0);
+      load(index - 1, !audio.paused);
     });
-    el.next.addEventListener('click', () => load(nextIndex(), !backing.paused));
+    el.next.addEventListener('click', () => load(nextIndex(), !audio.paused));
 
     el.vox.addEventListener('click', () => {
       vocalsOn = !vocalsOn;
       el.vox.setAttribute('aria-checked', String(vocalsOn));
       root.classList.toggle('vocals-off', !vocalsOn);
-      setVocalAudible(vocalsOn);
-      if (vocalsOn) startVocal(!backing.paused);
-      else stopVocal();
+      // swap mixes at the same spot; play() stays inside the tap so iPhone allows it
+      const at = audio.currentTime;
+      const playing = !audio.paused;
+      audio.src = srcFor(tracks[index]);
+      audio.addEventListener(
+        'loadedmetadata',
+        () => {
+          try {
+            audio.currentTime = at;
+          } catch (e) {}
+          updateProgress();
+        },
+        { once: true },
+      );
+      if (playing) play();
     });
 
     el.shuffle.addEventListener('click', () => {
@@ -280,8 +248,7 @@
     let muted = false;
     const applyVolume = () => {
       const v = muted ? 0 : +el.vol.value;
-      backing.volume = v;
-      vocal.volume = v;
+      audio.volume = v;
       const off = v === 0;
       el.mute.innerHTML = off ? ICONS.mute : ICONS.vol;
       el.mute.setAttribute('aria-label', off ? 'Unmute' : 'Mute');
@@ -327,47 +294,27 @@
       dragging = false;
     });
     el.bar.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') seekTo(backing.currentTime + 5);
-      else if (e.key === 'ArrowLeft') seekTo(backing.currentTime - 5);
+      if (e.key === 'ArrowRight') seekTo(audio.currentTime + 5);
+      else if (e.key === 'ArrowLeft') seekTo(audio.currentTime - 5);
       else return;
       e.preventDefault();
     });
 
-    // ----- audio events: the backing track leads -----
-    backing.addEventListener('play', () => {
-      setPlayingUI(true);
-      startVocal();
+    // ----- audio events -----
+    audio.addEventListener('play', () => setPlayingUI(true));
+    audio.addEventListener('pause', () => setPlayingUI(false));
+    audio.addEventListener('loadedmetadata', () => {
+      el.dur.textContent = fmt(audio.duration);
+      el.rows[index].querySelector('.sk-row-dur').textContent = fmt(audio.duration);
     });
-    backing.addEventListener('pause', () => {
-      // iPhone can pause the band for a moment when the vocal starts; carry on
-      if (wantPlay && !backing.ended && Date.now() - vocalStartedAt < 1500) {
-        backing.play().catch(() => {});
-        return;
-      }
-      setPlayingUI(false);
-      stopVocal();
-    });
-    // if the backing stalls to buffer, the vocal waits with it
-    backing.addEventListener('waiting', stopVocal);
-    backing.addEventListener('playing', () => startVocal());
-    // if the vocal falls behind while buffering, the timeupdate check below pulls it back in step
-    backing.addEventListener('seeked', () => syncVocal(true));
-    backing.addEventListener('loadedmetadata', () => {
-      el.dur.textContent = fmt(backing.duration);
-      el.rows[index].querySelector('.sk-row-dur').textContent = fmt(backing.duration);
-    });
-    backing.addEventListener('timeupdate', () => {
-      updateProgress();
-      if (!backing.paused) syncVocal(false);
-    });
-    backing.addEventListener('progress', updateProgress);
-    backing.addEventListener('ended', () => {
-      stopVocal();
+    audio.addEventListener('timeupdate', updateProgress);
+    audio.addEventListener('progress', updateProgress);
+    audio.addEventListener('ended', () => {
       if (shuffle || index < tracks.length - 1) load(nextIndex(), true);
       else {
         wantPlay = false;
         setPlayingUI(false);
-        backing.currentTime = 0;
+        audio.currentTime = 0;
         updateProgress();
       }
     });
@@ -382,7 +329,7 @@
     }
 
     load(0, false);
-    return { backing, vocal, load, toggle };
+    return { audio, load, toggle };
   }
 
   window.KaraokePlayer = KaraokePlayer;
