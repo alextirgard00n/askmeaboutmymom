@@ -151,7 +151,10 @@
         } catch (e) {}
       }
     }
-    function startVocal() {
+    // iPhone only lets an audio element start from a tap, so every tap that
+    // starts playback starts the vocal right there too (go = true).
+    let vocalStartedAt = 0;
+    function startVocal(go) {
       if (!vocalsOn) return;
       if (!vocal.src || vocal.dataset.track !== String(index)) {
         vocal.preload = 'auto';
@@ -159,7 +162,10 @@
         vocal.dataset.track = String(index);
       }
       syncVocal(true);
-      if (!backing.paused) vocal.play().catch(() => {});
+      if (go === true || !backing.paused) {
+        vocalStartedAt = Date.now();
+        vocal.play().catch(() => {});
+      }
     }
     function stopVocal() {
       vocal.pause();
@@ -198,6 +204,7 @@
     function play() {
       wantPlay = true;
       backing.play().catch(() => setPlayingUI(false));
+      startVocal(true);
     }
     function pause() {
       wantPlay = false;
@@ -259,7 +266,7 @@
       el.vox.setAttribute('aria-checked', String(vocalsOn));
       root.classList.toggle('vocals-off', !vocalsOn);
       setVocalAudible(vocalsOn);
-      if (vocalsOn) startVocal();
+      if (vocalsOn) startVocal(!backing.paused);
       else stopVocal();
     });
 
@@ -332,12 +339,17 @@
       startVocal();
     });
     backing.addEventListener('pause', () => {
+      // iPhone can pause the band for a moment when the vocal starts; carry on
+      if (wantPlay && !backing.ended && Date.now() - vocalStartedAt < 1500) {
+        backing.play().catch(() => {});
+        return;
+      }
       setPlayingUI(false);
       stopVocal();
     });
     // if the backing stalls to buffer, the vocal waits with it
     backing.addEventListener('waiting', stopVocal);
-    backing.addEventListener('playing', startVocal);
+    backing.addEventListener('playing', () => startVocal());
     // if the vocal falls behind while buffering, the timeupdate check below pulls it back in step
     backing.addEventListener('seeked', () => syncVocal(true));
     backing.addEventListener('loadedmetadata', () => {
