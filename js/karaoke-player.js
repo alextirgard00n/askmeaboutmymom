@@ -120,38 +120,10 @@
     let vocalsOn = true;
     let wantPlay = false;
 
-    // Volume runs through Web Audio, because iPhone ignores a media element's volume.
-    // The graph is made on the first tap (browsers only allow audio to start from one).
-    let ctx = null, master = null, voxGain = null;
-    function ensureGraph() {
-      if (ctx) {
-        if (ctx.state === 'suspended') ctx.resume();
-        return;
-      }
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      try {
-        ctx = new AC();
-        master = ctx.createGain();
-        voxGain = ctx.createGain();
-        voxGain.gain.value = vocalsOn ? 1 : 0;
-        ctx.createMediaElementSource(backing).connect(master);
-        ctx.createMediaElementSource(vocal).connect(voxGain).connect(master);
-        master.connect(ctx.destination);
-        master.gain.value = backing.muted ? 0 : +el.vol.value;
-      } catch (e) {
-        ctx = null; // fall back to element volume
-      }
-    }
-    const fadeVocal = (to) => {
-      if (voxGain) {
-        const now = ctx.currentTime;
-        voxGain.gain.cancelScheduledValues(now);
-        voxGain.gain.setValueAtTime(voxGain.gain.value, now);
-        voxGain.gain.linearRampToValueAtTime(to, now + 0.12);
-      } else {
-        vocal.volume = to;
-      }
+    // Volume and the vocals switch use the audio elements directly. (Routing them through
+    // Web Audio goes silent in some browsers, e.g. when the page is opened as a local file.)
+    const setVocalAudible = (on) => {
+      vocal.muted = !on;
     };
 
     // Durations for the playlist, from file headers only.
@@ -224,7 +196,6 @@
     }
 
     function play() {
-      ensureGraph();
       wantPlay = true;
       backing.play().catch(() => setPlayingUI(false));
     }
@@ -284,19 +255,12 @@
     el.next.addEventListener('click', () => load(nextIndex(), !backing.paused));
 
     el.vox.addEventListener('click', () => {
-      ensureGraph();
       vocalsOn = !vocalsOn;
       el.vox.setAttribute('aria-checked', String(vocalsOn));
       root.classList.toggle('vocals-off', !vocalsOn);
-      if (vocalsOn) {
-        startVocal();
-        fadeVocal(1);
-      } else {
-        fadeVocal(0);
-        setTimeout(() => {
-          if (!vocalsOn) stopVocal();
-        }, 150);
-      }
+      setVocalAudible(vocalsOn);
+      if (vocalsOn) startVocal();
+      else stopVocal();
     });
 
     el.shuffle.addEventListener('click', () => {
@@ -309,8 +273,8 @@
     let muted = false;
     const applyVolume = () => {
       const v = muted ? 0 : +el.vol.value;
-      if (master) master.gain.value = v;
-      else backing.volume = v;
+      backing.volume = v;
+      vocal.volume = v;
       const off = v === 0;
       el.mute.innerHTML = off ? ICONS.mute : ICONS.vol;
       el.mute.setAttribute('aria-label', off ? 'Unmute' : 'Mute');
